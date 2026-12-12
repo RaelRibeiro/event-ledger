@@ -4,6 +4,8 @@ An event ingestion service for a producer that may retry after a timeout. A repe
 
 Rust · Axum · Tokio · SQLite · Docker
 
+![Event Ledger CI output for concurrency, idempotency, and outbox rollback](docs/preview.webp)
+
 ## Run the demo
 
 ```sh

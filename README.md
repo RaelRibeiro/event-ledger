@@ -39,3 +39,5 @@ flowchart LR
 - SQLite operations run off the Tokio scheduler. A mutex serializes access to one connection in this process. The polling endpoint returns up to 100 pending items in sequence order.
 
 The API exposes a consumer contract. A worker must deduplicate downstream effects by event ID if it crashes after sending and before acknowledgement. The demo uses one process and does not model leases for competing workers.
+
+The [Outbox Retry Race lab](labs/outbox-race) includes a deterministic starter failure, a reference solution and tests for retries, conflicting payloads and rollback. Run it with Cargo on a host with SQLite bundled through the existing dependency.

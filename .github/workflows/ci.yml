@@ -9,3 +9,9 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup toolchain install 1.94 --profile minimal
       - run: cargo +1.94 test --locked
+      - run: |
+          if cargo +1.94 test --locked --test outbox_race_lab starter_fails_contract -- --ignored --exact > /tmp/outbox-starter.log 2>&1; then
+            cat /tmp/outbox-starter.log
+            exit 1
+          fi
+          grep -F "Both simultaneous requests must succeed and return 201 and 200" /tmp/outbox-starter.log

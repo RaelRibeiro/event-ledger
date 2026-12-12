@@ -33,7 +33,7 @@ flowchart LR
   Worker -->|poll pending and acknowledge| API
 ```
 
-- [Ingestion](src/lib.rs) writes the event and its outbox row in a single transaction. A duplicate with identical contents returns the original event. A successful acknowledgement is safe to retry.
+- The [SQLite repository](src/event/sqlite_repository.rs) writes the event and its outbox row in a single transaction. A duplicate with identical contents returns the original event. A successful acknowledgement is safe to retry. The [HTTP adapter](src/http.rs) maps repository results to the existing API.
 - [Integration tests](tests/http.rs) exercise simultaneous retries, conflicting payloads, acknowledgement followed by replay, and a forced outbox failure that rolls back the event.
 - [Migrations](migrations) preserve existing event rows. The outbox tracks events ingested after the outbox migration.
 - SQLite operations run off the Tokio scheduler. A mutex serializes access to one connection in this process. The polling endpoint returns up to 100 pending items in sequence order.

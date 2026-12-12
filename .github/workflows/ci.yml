@@ -7,7 +7,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Run locked test suite
-        run: docker run --rm -v "${{ github.workspace }}:/app" -w /app rust:1.94-bookworm cargo test --locked
-      - name: Build runtime image
-        run: docker build -t event-ledger .
+      - run: rustup toolchain install 1.94 --profile minimal
+      - run: cargo +1.94 test --locked

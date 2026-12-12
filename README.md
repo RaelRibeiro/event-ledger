@@ -1,0 +1,41 @@
+# Event Ledger
+
+An event ingestion service for a producer that may retry after a timeout. A repeated request must preserve the original amount and create at most one job for downstream processing. If a request reuses an ID with a different payload, the service rejects the change.
+
+Rust · Axum · Tokio · SQLite · Docker
+
+## Run the demo
+
+```sh
+docker build -t event-ledger .
+docker run --rm -p 127.0.0.1:3000:3000 event-ledger
+```
+
+In another terminal:
+
+```sh
+curl -i http://localhost:3000/events -H 'Content-Type: application/json' -d '{"id":"evt-demo","account":"demo","amount_cents":1200}'
+curl -s http://localhost:3000/outbox
+curl -i -X POST http://localhost:3000/outbox/evt-demo/ack
+curl -s http://localhost:3000/outbox
+```
+
+The first POST returns **201**. Repeating the identical POST returns **200** and leaves one outbox item. Changing the amount while keeping the ID returns **409**. After acknowledgement, the pending list is empty, even if the producer retries again. Amounts are integer cents.
+
+Without Docker, use `cargo test --locked` and `cargo run --locked`. Add `-v event-ledger-data:/data` to keep data across container runs.
+
+## Design and failure cases
+
+```mermaid
+flowchart LR
+  Producer -->|POST event| API
+  API -->|one transaction| SQLite[(Events and outbox)]
+  Worker -->|poll pending and acknowledge| API
+```
+
+- [Ingestion](src/lib.rs) writes the event and its outbox row in a single transaction. A duplicate with identical contents returns the original event. A successful acknowledgement is safe to retry.
+- [Integration tests](tests/http.rs) exercise simultaneous retries, conflicting payloads, acknowledgement followed by replay, and a forced outbox failure that rolls back the event.
+- [Migrations](migrations) preserve existing event rows. The outbox tracks events ingested after the outbox migration.
+- SQLite operations run off the Tokio scheduler. A mutex serializes access to one connection in this process. The polling endpoint returns up to 100 pending items in sequence order.
+
+The API exposes a consumer contract. A worker must deduplicate downstream effects by event ID if it crashes after sending and before acknowledgement. The demo uses one process and does not model leases for competing workers.

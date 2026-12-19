@@ -50,7 +50,7 @@ impl SqliteEventRepository {
 
     pub(crate) async fn pending(&self) -> Result<Vec<OutboxItem>, LedgerError> {
         self.run(|connection| {
-            let mut query = connection.prepare(
+            let mut query = connection.prepare_cached(
                 "SELECT o.sequence, e.id, e.account, e.amount_cents FROM outbox o
                  JOIN events e ON e.id = o.event_id WHERE o.acknowledged_at IS NULL
                  ORDER BY o.sequence LIMIT 100",
@@ -73,11 +73,15 @@ impl SqliteEventRepository {
     pub(crate) async fn acknowledge(&self, id: String) -> Result<(), LedgerError> {
         self.run(move |connection| {
             let rows = connection.execute(
-                "UPDATE outbox SET acknowledged_at = COALESCE(acknowledged_at, CURRENT_TIMESTAMP)
-                 WHERE event_id = ?1",
-                [id],
+                "UPDATE outbox SET acknowledged_at = CURRENT_TIMESTAMP
+                 WHERE event_id = ?1 AND acknowledged_at IS NULL",
+                [&id],
             )?;
-            if rows == 0 {
+            if rows == 0 && !connection.query_row(
+                "SELECT EXISTS(SELECT 1 FROM outbox WHERE event_id = ?1)",
+                [&id],
+                |row| row.get::<_, bool>(0),
+            )? {
                 return Err(LedgerError::Missing);
             }
             Ok(())

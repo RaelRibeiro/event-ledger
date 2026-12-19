@@ -6,6 +6,16 @@ Rust · Axum · Tokio · SQLite · Docker
 
 ![Event Ledger CI output for concurrency, idempotency, and outbox rollback](docs/preview.webp)
 
+## Recovery and contention
+
+```mermaid
+flowchart LR
+  A[Axum] --> B[SQLite transaction] --> C[Event and outbox]
+  C --> D[Pending queue] --> E[Idempotent acknowledgement]
+```
+
+Run `cargo build --locked`, install psutil, then run `python benchmarks/recovery.py target/debug/event-ledger` (append .exe on Windows). The [debug-build test](benchmarks/recovery.json) raced 400 requests from eight clients. The API created 100 events and replayed 300. After 40 acknowledgements the test killed and restarted the service, then checked the exact set of 60 pending IDs. Peak sampled RSS was 17,408,000 bytes. At 285 requests/s p95 reached 44 ms and p99 reached 893 ms. The long tail warrants profiling the serialized SQLite writer and connection setup. This loopback run includes client connection costs. The independent [read sample](benchmarks/local.json) polls an empty outbox.
+
 ## Run the demo
 
 ```sh
